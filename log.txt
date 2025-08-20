@@ -1,0 +1,25 @@
+version 11:发现普遍存在无法收敛的问题，loss包括: l1 loss, consistency loss, mse loss, tv loss
+发现tv loss只在早期存在帮助，后期更多是负面影响，因此选择 前中期可以存在mse loss和tv loss但是后期一定只能含有l1 loss和consistency loss
+#开始在小数据集上进行测试，确保快速过拟合
+version 12:只考虑consistency loss, 效果非常不错，但是发现深度关系不准确，异常点处理不好
+version 13:只考虑l1 loss, 效果很差，训练过程中loss震荡明显，且泛用性很差
+version 14:只考虑mse loss
+
+上述实验表明：深度图无法进行归一化这个问题，严重干扰了l1 loss和mse loss进行判断，使模型产生了困惑
+
+version 15:加入极少量l1 loss，测试能否优化模型处理深度关系。结果表明，加入l1 loss可能是负优化，通过监控每个epoch l1 loss的改变，发现并不能随epoch增加而减少，甚至会影响模型的泛化性
+version 16:加入SSIM，混合consistency进行判断,发现结果一坨
+version 17:加入Scale-Invariant Depth Loss来替代l1 loss,结果一坨
+version 18:加入少量tv loss来减少噪音，loss主导使用consistency loss,发现会导致结果平滑，放弃
+
+通过上述实验，观察loss下降曲线，认为可能有效的为version 12 和 version 15(大概率只是因为consistency loss占据主导影响)
+
+version 19：version 12转入大数据集开始训练,训练过程中发现，形状很正确，但是梯度总是差一点，怀疑是过于平坦，导致法向量差距太小。目前loss
+仍然在下降，就先继续观察，如果不能收敛到很低的值，考虑读取数据的时候将depth乘上一定的常数
+
+version 20:只考虑consistency loss的缺点是空间约束较少。分析之前l1 loss效果差的原因是早期由于尺度波动大，对模型有很大干扰。因此尝试
+先只用consistency loss训练一段时间，在模型达成基础的稳定性之后，适当加入l1 loss来强化空间约束
+
+version 21: version 20效能不好，原因是因为depthmap无法进行归一化的情况下，输出存在空间上的偏移，导致模型无法学习（val loss始终在一定区间震荡）。同时，consistency loss中使用的是
+l1 loss，对角度约束弱，因此最终结果存在5-7度的差距，超过当前任务能接受的上限。因此，consistency loss改为使用l2 loss，彻底去掉l1 loss，同时关注val angular error作为评判模型好坏的指标
+并加入integrability loss增加空间约束
